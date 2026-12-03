@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mouse &amp; Cheese - Leerkracht</title>
+<!--
+  LEERKRACHTOMGEVING VAN MOUSE & CHEESE
+  Inloggen met hetzelfde leerkrachtaccount als Vonk de Robot en Factory Tycoon.
+  Klassen en leerlingen (gedeeld met die spellen) beheren, inlogkaartjes printen,
+  instellingen per klas voor Mouse & Cheese, en per leerling de voortgang.
+
+  Tabellen: klassen, leerlingen (Vonk), spel_voortgang + spel_klas (supabase/mouse-cheese.sql).
+  Testen met de nep-server:  leerkracht.html?cloud=http://127.0.0.1:8790
+  Adres + sleutel worden bij de export ingevuld uit scripts/cloud/cloud_config.gd.
+-->
+<style>
+  :root {
+    --hout: #5b3318; --hout-d: #3e2210; --creme: #fff4dc; --papier: #fffaf0; --inkt: #2e1a0e;
+    --stil: #7a5a40; --rand: #e2c9a0; --kaas: #f2b52a; --kaas-d: #d9921a; --groen: #3a9a4a;
+    --blauw: #2f78c8; --rood: #c94a35; --paars: #8e55d6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f3e4c4; color: var(--inkt);
+         font-family: "Fredoka", "Nunito", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-size: 16px; }
+  .kop { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+         padding: 10px 24px; background: linear-gradient(#6b3d1d, var(--hout)); border-bottom: 5px solid var(--kaas); }
+  .kop .titel { display: flex; align-items: center; gap: 14px; }
+  .kop img { height: 64px; }
+  .kop h1 { margin: 0; font-size: 22px; color: var(--creme); font-weight: 700; }
+  .kop-rechts { display: flex; gap: 10px; align-items: center; }
+  .kop a { color: var(--creme); text-decoration: none; font-weight: 700; padding: 8px 12px; border-radius: 10px; }
+  .kop a:hover { background: rgba(255,255,255,.12); }
+  main { max-width: 1280px; margin: 0 auto; padding: 22px 16px 60px; }
+  .paneel { background: var(--papier); border: 3px solid var(--rand); border-radius: 20px; padding: 20px 24px; margin-bottom: 18px;
+            box-shadow: 0 4px 0 rgba(91,51,24,.12); }
+  .smal { max-width: 480px; margin: 40px auto; }
+  h2 { margin: 0 0 10px; color: var(--hout); font-size: 26px; }
+  h3 { margin: 22px 0 8px; color: var(--hout); font-size: 20px; }
+  .stil { color: var(--stil); margin: 4px 0 12px; line-height: 1.45; }
+  label { display: block; font-weight: 700; margin: 12px 0 4px; }
+  input[type=text], input[type=email], input[type=password], textarea, select {
+    width: 100%; font: inherit; font-size: 17px; padding: 10px 12px; color: var(--inkt);
+    background: #fff; border: 2px solid var(--rand); border-radius: 12px; }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--kaas-d); }
+  textarea { resize: vertical; }
+  .rij { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .rij input { flex: 1; min-width: 220px; }
+  .knop { font: inherit; font-weight: 700; font-size: 16px; padding: 10px 16px; border-radius: 14px; cursor: pointer;
+          border: none; color: #fff; background: #8a6a50; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+  .knop:hover { filter: brightness(1.08); }
+  .knop:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+  .knop:disabled { opacity: .55; cursor: default; }
+  .kaas { background: var(--kaas); color: var(--inkt); } .groen { background: var(--groen); } .rood { background: var(--rood); }
+  .blauw { background: var(--blauw); }
+  .licht { background: #fff; color: var(--inkt); border: 2px solid var(--rand); box-shadow: none; }
+  .mini { font-size: 13px; padding: 5px 9px; border-radius: 9px; }
+  .fout { color: var(--rood); font-weight: 700; } .info { color: var(--groen); font-weight: 700; }
+  .verborgen { display: none !important; }
+  .klassen { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .klaskaart { border: 3px solid var(--rand); border-radius: 16px; padding: 14px 16px; cursor: pointer; background: #fff; }
+  .klaskaart:hover { border-color: var(--kaas-d); }
+  .klaskaart b { font-size: 20px; color: var(--hout); }
+  .klaskaart p { margin: 4px 0 0; color: var(--stil); }
+  .klaskop { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .klaskop h2 { margin: 0; flex: 1; }
+  .gedeeld { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .gdkaart { border: 3px solid var(--rand); border-radius: 16px; padding: 12px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+  .gdkaart canvas { width: 100%; height: 120px; background: #3e2a1c; border-radius: 10px; }
+  .gdkaart .woord { font-size: 20px; font-weight: 700; color: var(--hout); }
+  .gdkaart .klein { color: var(--stil); }
+  .gdkaart .knoppen { display: flex; gap: 6px; margin-top: auto; }
+  .badge { display: inline-block; background: var(--hout); color: var(--creme); font-weight: 700; border-radius: 8px; padding: 2px 9px; font-size: 15px; }
+  .melding { background: #fff1c7; border: 3px solid var(--kaas-d); border-radius: 14px; padding: 12px 16px; margin-bottom: 18px; line-height: 1.45; }
+  .samenvatting { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .blok { background: #fff; border: 2px solid var(--rand); border-radius: 14px; padding: 12px 14px; }
+  .blok .getal { font-size: 28px; font-weight: 700; color: var(--hout); }
+  .blok .klein { color: var(--stil); }
+  .instellingen { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .keuze label { font-weight: 500; display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  .tabelwikkel { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th { text-align: left; color: var(--stil); font-size: 13px; text-transform: uppercase; letter-spacing: .4px; padding: 8px 6px; border-bottom: 3px solid var(--rand); white-space: nowrap; }
+  td { padding: 8px 6px; border-bottom: 1px solid #efdfc2; vertical-align: middle; }
+  tr:hover td { background: #fff6e3; }
+  .ww { font-family: Consolas, "Courier New", monospace; background: #fff; border: 1px solid var(--rand); border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
+  .naamknop { background: none; border: none; font: inherit; font-weight: 700; color: var(--blauw); cursor: pointer; padding: 0; text-align: left; }
+  .wereld { min-width: 64px; }
+  .balk { height: 8px; background: #efdfc2; border-radius: 4px; overflow: hidden; margin-top: 3px; }
+  .balk span { display: block; height: 100%; background: var(--kaas-d); }
+  .wereld .t { font-size: 13px; white-space: nowrap; }
+  .ster { color: #e6a800; } .ster-uit { color: #e2d6c2; }
+  .leeg { color: #c4ae90; }
+  .moeite { color: var(--rood); font-weight: 700; font-size: 13px; }
+  .klein { font-size: 13px; color: var(--stil); }
+  .acties { white-space: nowrap; text-align: right; }
+  .acties .knop { margin-left: 4px; }
+  .uitleg { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .stap { background: #fff; border-radius: 14px; padding: 12px 14px; border: 2px solid var(--rand); }
+  .stap b { color: var(--hout); }
+  /* leerling-detail */
+  .venster { position: fixed; inset: 0; background: rgba(46,26,14,.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .venster .paneel { max-width: 980px; width: 100%; max-height: 92vh; overflow: auto; }
+  .raster { display: grid; grid-template-columns: 160px repeat(10, 1fr); gap: 4px; align-items: stretch; }
+  .raster .wnaam { font-weight: 700; color: var(--hout); font-size: 14px; display: flex; align-items: center; }
+  .cel { border-radius: 8px; padding: 4px 2px; text-align: center; font-size: 12px; background: #f6ead2; border: 2px solid transparent; }
+  .cel.gehaald { background: #fff; border-color: var(--rand); }
+  .cel.lastig { border-color: var(--rood); }
+  .cel .nr { color: var(--stil); font-size: 11px; }
+  #print { display: none; }
+  @media print {
+    body { background: #fff; }
+    .kop, main, .venster { display: none !important; }
+    #print { display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kaartje { border: 2px dashed #888; border-radius: 12px; padding: 12px 16px; break-inside: avoid; }
+    .kaartje h4 { margin: 0 0 6px; color: #5b3318; font-size: 17px; }
+    .kaartje p { margin: 3px 0; font-size: 15px; }
+  }
+  @media (max-width: 640px) { main { padding: 14px 10px 40px; } .paneel { padding: 16px; } .kop img { height: 44px; } }
+</style>
+</head>
+<body>
+
+<header class="kop">
+  <div class="titel"><img src="mc-logo.png" alt="Mouse &amp; Cheese"><h1>Leerkrachtomgeving</h1></div>
+  <div class="kop-rechts">
+    <a href="./" id="link-spel">&larr; Terug naar het spel</a>
+    <button id="knop-uitloggen" class="knop licht verborgen">Uitloggen</button>
+  </div>
+</header>
+
+<main>
+  <!-- Inloggen / account maken -->
+  <section id="view-auth" class="paneel smal verborgen">
+    <h2>Inloggen als leerkracht</h2>
+    <p class="stil">Log in met je leerkrachtaccount. Dat is <b>hetzelfde account als bij Vonk de Robot en Factory Tycoon</b>. Nog geen account? Vul je e-mail en een wachtwoord in en klik op <b>Account aanmaken</b>.</p>
+    <label for="auth-email">E-mailadres</label>
+    <input type="email" id="auth-email" autocomplete="username" placeholder="jij@school.nl">
+    <label for="auth-ww">Wachtwoord</label>
+    <input type="password" id="auth-ww" autocomplete="current-password" placeholder="minstens 8 tekens">
+    <p id="auth-fout" class="fout verborgen"></p>
+    <p id="auth-info" class="info verborgen"></p>
+    <div class="rij">
+      <button id="knop-inloggen" class="knop groen">Inloggen</button>
+      <button id="knop-registreren" class="knop licht">Account aanmaken</button>
+    </div>
+  </section>
+
+  <!-- Klassen -->
+  <section id="view-klassen" class="verborgen">
+    <div class="paneel">
+      <h2>Mijn klassen</h2>
+      <p class="stil">Dit zijn dezelfde klassen en leerlingen als in Vonk de Robot en Factory Tycoon: leerlingen loggen overal in met dezelfde klasnaam, naam en wachtwoord.</p>
+      <div id="klassen-lijst" class="klassen"></div>
+      <h3>Nieuwe klas aanmaken</h3>
+      <p class="stil">Leerlingen typen deze naam bij het inloggen. Kort en makkelijk, maar wel uniek (ook andere scholen gebruiken dit), bijvoorbeeld <b>groep8-zonnebloem</b>.</p>
+      <div class="rij">
+        <input type="text" id="nieuwe-klas" maxlength="40" placeholder="bijv. groep8-zonnebloem">
+        <button id="knop-klas-maken" class="knop groen">+ Klas aanmaken</button>
+      </div>
+      <p id="klassen-fout" class="fout verborgen"></p>
+    </div>
+    <div class="paneel">
+      <h3 style="margin-top:0">Spel voordoen in de klas</h3>
+      <p class="stil">Opent het spel op dit apparaat met <b>alle 80 levels open</b>, zonder leerlingaccount (je voortgang wordt dan niet bij een leerling bewaard). Dit werkt alleen zolang je hier bent ingelogd, dus leerlingen kunnen het niet nadoen.</p>
+      <div class="rij" style="margin-top:0"><a id="link-docent" class="knop kaas" href="./?docent=1" style="text-decoration:none">Spel openen met alles open</a></div>
+    </div>
+    <div class="paneel">
+      <h3 style="margin-top:0">Zo werkt het</h3>
+      <div class="uitleg">
+        <div class="stap"><b>1. Klas aanmaken</b><br>Kies een klasnaam. Daarmee loggen de leerlingen in. (Heb je al een klas uit Vonk of Factory Tycoon? Dan kun je die gewoon gebruiken.)</div>
+        <div class="stap"><b>2. Leerlingen toevoegen</b><br>Plak de namen, één per regel. Iedereen krijgt vanzelf een wachtwoord.</div>
+        <div class="stap"><b>3. Kaartjes printen</b><br>Knip de inlogkaartjes uit en deel ze uit.</div>
+        <div class="stap"><b>4. Spelen</b><br>In het spel: <b>Inloggen</b> &rarr; klasnaam &rarr; op je naam klikken &rarr; wachtwoord. Sterren en levels worden online bewaard.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Eén klas -->
+  <section id="view-klas" class="verborgen">
+    <div id="melding-sql" class="melding verborgen"></div>
+    <div class="paneel">
+      <div class="klaskop">
+        <button id="knop-terug" class="knop licht">&larr; Alle klassen</button>
+        <h2 id="klas-titel"></h2>
+        <button id="knop-verversen" class="knop licht">Verversen</button>
+        <button id="knop-printen" class="knop blauw">Inlogkaartjes printen</button>
+        <button id="knop-klas-weg" class="knop rood">Klas verwijderen</button>
+      </div>
+      <p class="stil" style="margin-top:12px">Leerlingen loggen in met klasnaam <span class="badge" id="klas-loginnaam"></span>, hun naam en hun wachtwoord.</p>
+      <div class="samenvatting" id="samenvatting"></div>
+    </div>
+
+    <div class="paneel" id="paneel-instellingen">
+      <h3 style="margin-top:0">Instellingen voor Mouse &amp; Cheese in deze klas</h3>
+      <p class="stil">Geldt voor alle leerlingen van deze klas zodra ze (opnieuw) inloggen. Vonk de Robot en Factory Tycoon veranderen niet mee.</p>
+      <div class="instellingen">
+        <div class="keuze">
+          <label for="inst-werelden" style="display:block;font-weight:700">Welke werelden staan open?</label>
+          <select id="inst-werelden"></select>
+          <p class="klein">"Gewoon": het volgende level gaat open als het vorige gehaald is. Kies je bijvoorbeeld "t/m wereld 3", dan kan iedereen meteen alle levels van wereld 1 t/m 3 spelen.</p>
+        </div>
+        <div class="keuze">
+          <b>Hint-knop (lampje)</b>
+          <label><input type="radio" name="inst-hint" value="normaal"> Gewoon: na 3 keer opnieuw beginnen</label>
+          <label><input type="radio" name="inst-hint" value="altijd"> Altijd beschikbaar</label>
+          <label><input type="radio" name="inst-hint" value="nooit"> Uit (geen hints)</label>
+          <p class="klein">Met een hint haal je hoogstens 2 sterren.</p>
+        </div>
+        <div class="keuze" id="keuze-delen">
+          <b>Levelmaker: delen met een eigen woord</b>
+          <label><input type="checkbox" id="inst-delen"> Leerlingen mogen hun levels delen met een woord dat ze zelf bedenken</label>
+          <p class="klein">Een woord werkt alleen binnen deze klas. Uit: leerlingen kunnen dan alleen de lange code gebruiken.</p>
+        </div>
+      </div>
+      <div class="rij"><button id="knop-inst-bewaren" class="knop groen">Instellingen bewaren</button><span id="inst-melding" class="info verborgen"></span></div>
+    </div>
+
+    <div class="paneel" id="paneel-gedeeld">
+      <h3 style="margin-top:0">Gedeelde levels (levelmaker)</h3>
+      <p class="stil">Levels die leerlingen met een eigen woord deelden. Klasgenoten typen het woord bij Levelmaker &rarr; Code invoeren. Ongepast woord of level? Haal het weg. Met <b>Kopieer code</b> kun je een level zelf spelen: plak de code in het spel bij Code invoeren.</p>
+      <div id="gedeeld-lijst" class="gedeeld"></div>
+      <p id="gedeeld-leeg" class="stil verborgen">Nog geen gedeelde levels in deze klas.</p>
+    </div>
+
+    <div class="paneel">
+      <h3 style="margin-top:0">Leerlingen en voortgang</h3>
+      <p class="stil">Per wereld: aantal gehaalde levels (van 10) en sterren. <span class="moeite">Moeite met</span> = levels die de leerling 3 keer of vaker opnieuw begon en nog niet haalde. Klik op een naam voor alle 80 levels.</p>
+      <div class="tabelwikkel">
+        <table id="tabel"><thead></thead><tbody></tbody></table>
+      </div>
+      <p id="leerlingen-leeg" class="stil verborgen">Nog geen leerlingen. Voeg ze hieronder toe.</p>
+
+      <h3>Leerlingen toevoegen</h3>
+      <p class="stil">Eén naam per regel. Twee keer dezelfde voornaam? Zet er een letter achter (Sanne B, Sanne K). Iedereen krijgt een makkelijk wachtwoord, zoals <b>Muis-Kaas-42</b>. Deze leerlingen kunnen ook inloggen in Vonk de Robot en Factory Tycoon.</p>
+      <textarea id="nieuwe-leerlingen" rows="5" placeholder="Sanne&#10;Youssef&#10;Milan"></textarea>
+      <div class="rij"><button id="knop-toevoegen" class="knop groen">+ Toevoegen</button></div>
+      <p id="klas-fout" class="fout verborgen"></p>
+    </div>
+  </section>
+</main>
+
+<div id="venster" class="venster verborgen"><div class="paneel" id="venster-inhoud"></div></div>
+<div id="print"></div>
+
+<script src="mc-levels.js"></script>
+<script>
+/* ---------------- instellingen ---------------- */
+const CONFIG = {
+  url: "https://bzhwhthkygrauttkqjiv.supabase.co",           // zelfde project als Vonk de Robot en Factory Tycoon
+  anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ6aHdodGhreWdyYXV0dGtxaml2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM1MjkxMDEsImV4cCI6MjA5OTEwNTEwMX0.9abSTTILUL6Iu6Zxzg9DpYTxFlgIItwHHpRBn8sUX1w"   // openbare sleutel (de beveiliging zit in de database)
+};
+/* Nep-server voor tests, alleen op deze computer zelf: een vreemd adres zou wachtwoorden kunnen wegsturen. */
+const testServerVraag = new URLSearchParams(location.search).get("cloud") || "";
+const testServer = /^http:\/\/(127\.0\.0\.1|localhost):[0-9]{1,5}$/.test(testServerVraag) ? testServerVraag : "";
+if (testServer) { CONFIG.url = testServer; CONFIG.anonKey = "test"; }
+const SPEL = "mouse-cheese";
+const WW_DIEREN = ["Muis", "Kat", "Uil", "Vos", "Egel", "Bever", "Otter", "Mol", "Das", "Mus", "Haas", "Eend", "Panda", "Valk", "Zwaan", "Beer"];
+const WW_DINGEN = ["Kaas", "Wiel", "Sleutel", "Bel", "Ster", "Koek", "Muts", "Raket", "Doos", "Lamp", "Bal", "Trein", "Hoed", "Fluit", "Boot", "Tol"];
+const PER_WERELD = 10;
+
+/* ---------------- kleine Supabase-client (zelfde als Factory Tycoon) ---------------- */
+const DB = {
+  sessie: null,
+  SLEUTEL: "mc-leerkracht-sessie" + (testServer ? "-test" : ""),
+  async auth(pad, body) {
+    const r = await fetch(`${CONFIG.url}/auth/v1/${pad}`, {
+      method: "POST", headers: { apikey: CONFIG.anonKey, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.msg || d.error_description || d.message || `Fout (${r.status})`);
+    return d;
+  },
+  bewaar(d) {
+    this.sessie = { access_token: d.access_token, refresh_token: d.refresh_token, verloopt: Date.now() + (d.expires_in - 60) * 1000 };
+    try { localStorage.setItem(this.SLEUTEL, JSON.stringify(this.sessie)); } catch (e) {}
+  },
+  laad() { try { this.sessie = JSON.parse(localStorage.getItem(this.SLEUTEL)); } catch (e) { this.sessie = null; } },
+  wis() { this.sessie = null; try { localStorage.removeItem(this.SLEUTEL); } catch (e) {} },
+  async login(email, ww) { this.bewaar(await this.auth("token?grant_type=password", { email, password: ww })); },
+  async registreer(email, ww) {
+    const d = await this.auth("signup", { email, password: ww });
+    if (d.access_token) { this.bewaar(d); return true; }
+    return false;   // eerst e-mail bevestigen
+  },
+  async geldig() {
+    if (!this.sessie) return false;
+    if (Date.now() < this.sessie.verloopt) return true;
+    try { this.bewaar(await this.auth("token?grant_type=refresh_token", { refresh_token: this.sessie.refresh_token })); return true; }
+    catch (e) { this.wis(); return false; }
+  },
+  async api(methode, pad, body = null, prefer = null) {
+    if (!(await this.geldig())) throw new Error("Niet ingelogd");
+    const headers = { apikey: CONFIG.anonKey, Authorization: `Bearer ${this.sessie.access_token}`, "Content-Type": "application/json" };
+    if (prefer) headers.Prefer = prefer;
+    const r = await fetch(`${CONFIG.url}/rest/v1/${pad}`, { method: methode, headers, body: body ? JSON.stringify(body) : null });
+    if (!r.ok) {
+      const f = await r.json().catch(() => ({}));
+      const e = new Error(f.message || `Fout (${r.status})`); e.status = r.status; e.code = f.code; throw e;
+    }
+    if (r.status === 204 || r.status === 201) { const t = await r.text(); return t ? JSON.parse(t) : null; }
+    const t = await r.text();
+    return t ? JSON.parse(t) : null;
+  }
+};
+
+/* ---------------- pagina ---------------- */
+const $ = (id) => document.getElementById(id);
+const veilig = (t) => { const s = document.createElement("span"); s.textContent = t == null ? "" : String(t); return s.innerHTML; };
+const sterren = (n) => `${"<span class=ster>★</span>".repeat(n)}${"<span class=ster-uit>★</span>".repeat(3 - n)}`;
+const LEVEL_OP_ID = Object.fromEntries(MC_LEVELS.map((l) => [l.id, l]));
+
+/* Een levelcode (MC1-...) uitpakken en als plaatje tekenen, zodat je ziet wat er gedeeld is.
+   De code is base64url(deflate(tekst)) + 2 controletekens; de tekst heeft 6 regels:
+   versie, naam, kamer, oplossing, kortste, rijen (gescheiden door |). */
+async function leesCode(code) {
+  let b = String(code).replace(/\s/g, "").slice(4, -2).replace(/-/g, "+").replace(/_/g, "/");
+  while (b.length % 4) b += "=";
+  const bytes = Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+  const tekst = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).text();
+  const r = tekst.split("\n");
+  return { naam: r[1], kamer: r[2], rijen: (r[5] || "").split("|") };
+}
+async function tekenLevel(canvas, code) {
+  let lv;
+  try { lv = await leesCode(code); } catch (e) { return; }
+  const ctx = canvas.getContext("2d");
+  const w = Math.max(...lv.rijen.map((r) => r.length)), h = lv.rijen.length;
+  const c = Math.floor(Math.min(canvas.width / w, canvas.height / h));
+  const ox = Math.floor((canvas.width - w * c) / 2), oy = Math.floor((canvas.height - h * c) / 2);
+  const groep = { 1: "#d9412f", 2: "#2f78c8", 3: "#f2b52a" };
+  const rondje = (x, y, kleur, f = 0.36) => { ctx.fillStyle = kleur; ctx.beginPath(); ctx.arc(x + c / 2, y + c / 2, c * f, 0, 7); ctx.fill(); };
+  lv.rijen.forEach((rij, y) => [...rij].forEach((ch, x) => {
+    if (ch === " ") return;
+    const px = ox + x * c, py = oy + y * c;
+    ctx.fillStyle = ch === "#" ? "#8a5a35" : ch === "~" ? "#5aa7d8" : ch === "=" ? "#bfe6ef" : "#f4e8cf";
+    ctx.fillRect(px, py, c, c);
+    if (ch === "H") rondje(px, py, "#2a1a12");
+    else if (ch === "C") rondje(px, py, "#f7c531");
+    else if (ch === "P") rondje(px, py, "#8f8580");
+    else if (ch === "R") rondje(px, py, "#e8a13a");
+    else if ("BNSKTXOGQAYM".includes(ch)) { ctx.fillStyle = "#b5452f"; ctx.fillRect(px + c * .16, py + c * .16, c * .68, c * .68); }
+    else if ("123".includes(ch)) { ctx.fillStyle = groep[ch]; ctx.fillRect(px + c * .22, py + c * .22, c * .56, c * .56); }
+    else if ("456789".includes(ch)) { ctx.fillStyle = groep[(Number(ch) - 1) % 3 + 1]; ctx.fillRect(px, py + c * .38, c, c * .24); }
+    else if ("xyz".includes(ch)) rondje(px, py, groep["xyz".indexOf(ch) + 1], .28);
+    else if ("abc".includes(ch)) rondje(px, py, groep["abc".indexOf(ch) + 1], .22);
+    else if ("DEF".includes(ch)) { ctx.fillStyle = groep["DEF".indexOf(ch) + 1]; ctx.fillRect(px + c * .1, py + c * .1, c * .8, c * .8); }
+    else if ("UVW".includes(ch)) rondje(px, py, groep["UVW".indexOf(ch) + 1]);
+    else if ("Z^v<>ilkj".includes(ch)) rondje(px, py, "#4a4038");
+    else if ("nsew".includes(ch)) rondje(px, py, "#6b4226", .2);
+  }));
+}
+
+/* Voortgang van één leerling samenvatten. data = {progress: {id: {best, stars}}, attempts: {id: n}} */
+function samenvatting(data) {
+  const prog = (data && data.progress) || {}, pog = (data && data.attempts) || {};
+  const perWereld = MC_WERELDEN.map(() => ({ gehaald: 0, sterren: 0 }));
+  let gehaald = 0, totaal = 0;
+  for (const l of MC_LEVELS) {
+    const p = prog[l.id];
+    if (!p) continue;
+    gehaald++; totaal += Number(p.stars || 0);
+    const w = perWereld[l.wereld - 1]; w.gehaald++; w.sterren += Number(p.stars || 0);
+  }
+  const volgende = MC_LEVELS.find((l) => !prog[l.id]);
+  const moeite = MC_LEVELS.filter((l) => !prog[l.id] && Number(pog[l.id] || 0) >= 3);
+  return { gehaald, totaal, perWereld, volgende, moeite, prog, pog };
+}
+
+const App = {
+  klas: null, leerlingen: [], voortgang: {}, instellingen: null, instellingenWerken: true,
+
+  async start() {
+    this.koppel();
+    if (testServer) {   // testen: nep-server meegeven aan het spel
+      const c = "cloud=" + encodeURIComponent(testServer);
+      $("link-spel").href = "./?" + c;
+      $("link-docent").href = "./?docent=1&" + c;
+    }
+    const sel = $("inst-werelden");
+    sel.innerHTML = `<option value="0">Gewoon (level na level)</option>` +
+      MC_WERELDEN.map((w) => `<option value="${w.nr}">${w.nr === MC_WERELDEN.length ? "Alle werelden open" : "t/m wereld " + w.nr + " (" + veilig(w.naam) + ")"}</option>`).join("");
+    DB.laad();
+    if (DB.sessie && await DB.geldig()) await this.naarKlassen();
+    else this.toon("auth");
+  },
+  toon(v) {
+    for (const n of ["auth", "klassen", "klas"]) $("view-" + n).classList.toggle("verborgen", n !== v);
+    $("knop-uitloggen").classList.toggle("verborgen", v === "auth");
+    window.scrollTo(0, 0);
+  },
+  melding(id, tekst) { const el = $(id); el.textContent = tekst || ""; el.classList.toggle("verborgen", !tekst); },
+
+  koppel() {
+    const k = (id, fn) => $(id).addEventListener("click", fn);
+    k("knop-inloggen", () => this.authActie(false));
+    k("knop-registreren", () => this.authActie(true));
+    $("auth-ww").addEventListener("keydown", (e) => { if (e.key === "Enter") this.authActie(false); });
+    k("knop-uitloggen", () => { DB.wis(); this.toon("auth"); });
+    k("knop-klas-maken", () => this.maakKlas());
+    $("nieuwe-klas").addEventListener("keydown", (e) => { if (e.key === "Enter") this.maakKlas(); });
+    k("knop-terug", () => this.naarKlassen());
+    k("knop-verversen", () => this.openKlas(this.klas.id));
+    k("knop-printen", () => this.print());
+    k("knop-klas-weg", () => this.verwijderKlas());
+    k("knop-toevoegen", () => this.voegToe());
+    k("knop-inst-bewaren", () => this.bewaarInstellingen());
+    $("venster").addEventListener("click", (e) => { if (e.target.id === "venster") this.sluitVenster(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") this.sluitVenster(); });
+  },
+
+  /* --- leerkracht inloggen --- */
+  async authActie(nieuw) {
+    const email = $("auth-email").value.trim(), ww = $("auth-ww").value;
+    this.melding("auth-fout", ""); this.melding("auth-info", "");
+    if (!email || !ww) { this.melding("auth-fout", "Vul je e-mailadres en wachtwoord in."); return; }
+    if (nieuw && ww.length < 8) { this.melding("auth-fout", "Kies een wachtwoord van minstens 8 tekens."); return; }
+    try {
+      if (nieuw) {
+        if (!(await DB.registreer(email, ww))) {
+          this.melding("auth-info", "Account aangemaakt! Open de bevestigingsmail en log daarna hier in.");
+          return;
+        }
+      } else await DB.login(email, ww);
+      await this.naarKlassen();
+    } catch (f) {
+      const t = String(f.message || f);
+      this.melding("auth-fout", t.includes("Invalid login") ? "Onjuist e-mailadres of wachtwoord."
+        : t.includes("not confirmed") ? "Je e-mailadres is nog niet bevestigd. Klik eerst op de link in de mail van Supabase."
+        : t.includes("already registered") ? "Er is al een account met dit e-mailadres (misschien van Vonk of Factory Tycoon). Klik op Inloggen."
+        : "Dat lukte niet: " + t);
+    }
+  },
+
+  /* --- klassen --- */
+  async naarKlassen() {
+    let klassen;
+    try { klassen = await DB.api("GET", "klassen?select=id,naam,leerlingen(count)&order=naam"); }
+    catch (f) { this.toon("auth"); this.melding("auth-fout", "Kon je klassen niet laden: " + f.message); return; }
+    const lijst = $("klassen-lijst");
+    lijst.innerHTML = klassen.length ? "" : `<p class="stil">Nog geen klassen. Maak hieronder je eerste klas aan.</p>`;
+    for (const k of klassen) {
+      const n = k.leerlingen && k.leerlingen[0] ? k.leerlingen[0].count : 0;
+      const kaart = document.createElement("div");
+      kaart.className = "klaskaart";
+      kaart.innerHTML = `<b>${veilig(k.naam)}</b><p>${n} leerling${n === 1 ? "" : "en"}</p>`;
+      kaart.addEventListener("click", () => this.openKlas(k.id));
+      lijst.appendChild(kaart);
+    }
+    this.melding("klassen-fout", "");
+    this.toon("klassen");
+  },
+  async maakKlas() {
+    const naam = $("nieuwe-klas").value.trim();
+    this.melding("klassen-fout", "");
+    if (naam.length < 3) { this.melding("klassen-fout", "Kies een klasnaam van minstens 3 tekens."); return; }
+    try {
+      const rij = await DB.api("POST", "klassen", { naam }, "return=representation");
+      $("nieuwe-klas").value = "";
+      await this.openKlas(rij[0].id);
+    } catch (f) {
+      this.melding("klassen-fout", String(f.message).includes("duplicate") || f.code === "23505"
+        ? `De klasnaam "${naam}" is al in gebruik (misschien door een andere school). Maak hem unieker, bijvoorbeeld met je schoolnaam erin.`
+        : "Dat lukte niet: " + f.message);
+    }
+  },
+  async verwijderKlas() {
+    if (!confirm(`Klas "${this.klas.naam}" verwijderen?\n\nAlle leerlingen en hun voortgang worden dan verwijderd, ook in Vonk de Robot en Factory Tycoon.`)) return;
+    try { await DB.api("DELETE", `klassen?id=eq.${this.klas.id}`); await this.naarKlassen(); }
+    catch (f) { alert("Verwijderen lukte niet: " + f.message); }
+  },
+
+  /* --- één klas --- */
+  async openKlas(id) {
+    try {
+      const [klassen, leerlingen] = await Promise.all([
+        DB.api("GET", `klassen?id=eq.${id}&select=id,naam`),
+        DB.api("GET", `leerlingen?klas_id=eq.${id}&select=id,naam,wachtwoord&order=naam`)]);
+      if (!klassen.length) { await this.naarKlassen(); return; }
+      this.klas = klassen[0]; this.leerlingen = leerlingen;
+    } catch (f) { alert("Kon de klas niet laden: " + f.message); return; }
+    this.voortgang = {};
+    const problemen = [];
+    if (this.leerlingen.length) {
+      try {
+        const ids = this.leerlingen.map((l) => l.id).join(",");
+        const rijen = await DB.api("GET", `spel_voortgang?spel=eq.${SPEL}&leerling_id=in.(${ids})&select=leerling_id,data,bijgewerkt`);
+        for (const r of rijen) this.voortgang[r.leerling_id] = r;
+      } catch (f) { problemen.push("De voortgang kan niet worden opgehaald"); }
+    }
+    this.gedeeld = [];
+    this.gedeeldWerkt = true;
+    try {
+      this.gedeeld = await DB.api("GET", `spel_gedeeld?klas_id=eq.${id}&spel=eq.${SPEL}&select=id,woord,naam,code,leerling_id,gemaakt&order=gemaakt.desc`) || [];
+    } catch (f) { this.gedeeldWerkt = false; problemen.push("Delen met een eigen woord werkt nog niet"); }
+    this.instellingen = { open_werelden: 0, hint: "normaal", delen: true };
+    this.instellingenWerken = true;
+    try {
+      const rijen = await DB.api("GET", `spel_klas?klas_id=eq.${id}&spel=eq.${SPEL}&select=data`);
+      if (rijen && rijen.length) Object.assign(this.instellingen, rijen[0].data || {});
+    } catch (f) { this.instellingenWerken = false; problemen.push("De klasinstellingen werken nog niet"); }
+    const m = $("melding-sql");
+    m.classList.toggle("verborgen", !problemen.length);
+    m.innerHTML = problemen.length ? `<b>${problemen.join(" en ")}.</b><br>Voer eenmalig het bestand <code>supabase/mouse-cheese.sql</code> uit in Supabase (SQL Editor &rarr; plakken &rarr; Run). Klassen en leerlingen beheren werkt wel al.` : "";
+    $("paneel-instellingen").classList.toggle("verborgen", !this.instellingenWerken);
+    $("inst-werelden").value = String(this.instellingen.open_werelden || 0);
+    for (const r of document.querySelectorAll("input[name=inst-hint]")) r.checked = r.value === (this.instellingen.hint || "normaal");
+    $("inst-delen").checked = this.instellingen.delen !== false;
+    $("keuze-delen").classList.toggle("verborgen", !this.gedeeldWerkt);
+    this.toonGedeeld();
+    this.melding("inst-melding", "");
+    $("klas-titel").textContent = this.klas.naam;
+    $("klas-loginnaam").textContent = this.klas.naam;
+    this.melding("klas-fout", "");
+    this.overzicht();
+    this.tabel();
+    this.toon("klas");
+  },
+
+  async bewaarInstellingen() {
+    const hint = (document.querySelector("input[name=inst-hint]:checked") || {}).value || "normaal";
+    const data = { open_werelden: Number($("inst-werelden").value) || 0, hint, delen: $("inst-delen").checked };
+    try {
+      await DB.api("POST", "spel_klas?on_conflict=klas_id,spel", { klas_id: this.klas.id, spel: SPEL, data }, "resolution=merge-duplicates");
+      this.instellingen = data;
+      this.melding("inst-melding", "Bewaard! Leerlingen krijgen dit als ze (opnieuw) inloggen.");
+    } catch (f) { alert("Bewaren lukte niet: " + f.message); }
+  },
+
+  /* --- gedeelde levels (levelmaker) --- */
+  toonGedeeld() {
+    $("paneel-gedeeld").classList.toggle("verborgen", !this.gedeeldWerkt);
+    const lijst = $("gedeeld-lijst");
+    lijst.innerHTML = "";
+    $("gedeeld-leeg").classList.toggle("verborgen", this.gedeeld.length > 0);
+    for (const g of this.gedeeld) {
+      const maker = (this.leerlingen.find((l) => l.id === g.leerling_id) || {}).naam || "onbekend";
+      const kaart = document.createElement("div");
+      kaart.className = "gdkaart";
+      kaart.innerHTML = `<canvas width="500" height="240"></canvas>
+        <div class="woord">${veilig(g.woord)}</div>
+        <div>${veilig(g.naam || "Naamloos level")}</div>
+        <div class="klein">door ${veilig(maker)} · ${this.wanneer(g.gemaakt)}</div>
+        <div class="knoppen"><button class="knop licht mini kopie">Kopieer code</button><button class="knop rood mini weg">Weghalen</button></div>`;
+      tekenLevel(kaart.querySelector("canvas"), g.code);
+      kaart.querySelector(".kopie").addEventListener("click", async (e) => {
+        try { await navigator.clipboard.writeText(g.code); e.target.textContent = "Gekopieerd!"; }
+        catch (f) { prompt("Kopieer deze code:", g.code); }
+      });
+      kaart.querySelector(".weg").addEventListener("click", () => this.haalWeg(g, maker));
+      lijst.appendChild(kaart);
+    }
+  },
+
+  async haalWeg(g, maker) {
+    if (!confirm(`Het level "${g.naam}" met het woord "${g.woord}" (van ${maker}) weghalen?\n\nKlasgenoten kunnen het dan niet meer ophalen. In de eigen levels van ${maker} blijft het bestaan.`)) return;
+    try {
+      await DB.api("DELETE", `spel_gedeeld?id=eq.${g.id}`);
+      this.gedeeld = this.gedeeld.filter((x) => x.id !== g.id);
+      this.toonGedeeld();
+    } catch (f) { alert("Weghalen lukte niet: " + f.message); }
+  },
+
+  overzicht() {
+    const s = this.leerlingen.map((l) => samenvatting(this.voortgang[l.id] && this.voortgang[l.id].data));
+    const gespeeld = this.leerlingen.filter((l) => this.voortgang[l.id]).length;
+    const week = this.leerlingen.filter((l) => this.voortgang[l.id] && Date.now() - new Date(this.voortgang[l.id].bijgewerkt) < 7 * 86400000).length;
+    const gem = s.length ? (Math.round(s.reduce((a, x) => a + x.gehaald, 0) / s.length * 10) / 10).toLocaleString("nl-NL") : 0;
+    const telling = {};
+    for (const x of s) for (const l of x.moeite) telling[l.id] = (telling[l.id] || 0) + 1;
+    const lastig = Object.entries(telling).sort((a, b) => b[1] - a[1])[0];
+    const lastigTekst = lastig ? `${LEVEL_OP_ID[lastig[0]].nr}. ${veilig(LEVEL_OP_ID[lastig[0]].naam)}` : "-";
+    $("samenvatting").innerHTML = `
+      <div class="blok"><div class="getal">${gespeeld}/${this.leerlingen.length}</div><div class="klein">leerlingen hebben gespeeld</div></div>
+      <div class="blok"><div class="getal">${week}</div><div class="klein">speelden de afgelopen 7 dagen</div></div>
+      <div class="blok"><div class="getal">${gem}/${MC_LEVELS.length}</div><div class="klein">levels gehaald (gemiddeld)</div></div>
+      <div class="blok"><div class="getal" style="font-size:18px">${lastigTekst}</div><div class="klein">meeste moeite mee ${lastig ? "(" + lastig[1] + " leerling" + (lastig[1] === 1 ? "" : "en") + ")" : ""}</div></div>`;
+  },
+
+  tabel() {
+    const kop = document.querySelector("#tabel thead"), romp = document.querySelector("#tabel tbody");
+    const leeg = !this.leerlingen.length;
+    $("leerlingen-leeg").classList.toggle("verborgen", !leeg);
+    $("tabel").classList.toggle("verborgen", leeg);
+    if (leeg) { kop.innerHTML = ""; romp.innerHTML = ""; return; }
+    kop.innerHTML = `<tr><th>Naam</th><th>Wachtwoord</th><th>Levels</th><th>Sterren</th>
+      ${MC_WERELDEN.map((w) => `<th title="${veilig(w.naam)}">W${w.nr}</th>`).join("")}
+      <th>Nu bij</th><th>Moeite met</th><th>Laatst gespeeld</th><th></th></tr>`;
+    romp.innerHTML = "";
+    for (const l of this.leerlingen) romp.appendChild(this.rij(l));
+  },
+
+  rij(l) {
+    const v = this.voortgang[l.id];
+    const s = samenvatting(v && v.data);
+    const cellen = s.perWereld.map((w, i) => w.gehaald
+      ? `<td class="wereld" title="${veilig(MC_WERELDEN[i].naam)}: ${w.gehaald} van ${PER_WERELD} levels, ${w.sterren} sterren"><div class="t">${w.gehaald}/${PER_WERELD} <span class="ster">★</span>${w.sterren}</div><div class="balk"><span style="width:${w.gehaald * 10}%"></span></div></td>`
+      : `<td class="wereld leeg">-</td>`).join("");
+    const nu = s.volgende ? `W${s.volgende.wereld} · ${s.volgende.nr}. ${veilig(s.volgende.naam)}` : "<b>Alles uitgespeeld!</b>";
+    const moeite = s.moeite.length ? `<span class="moeite">${s.moeite.slice(0, 3).map((x) => x.nr).join(", ")}${s.moeite.length > 3 ? " +" + (s.moeite.length - 3) : ""}</span>` : `<span class="leeg">-</span>`;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><button class="naamknop">${veilig(l.naam)}</button></td><td><span class="ww">${veilig(l.wachtwoord)}</span></td>
+      <td>${s.gehaald ? `${s.gehaald}/${MC_LEVELS.length}` : `<span class="leeg">${v ? "0" : "nog niet gespeeld"}</span>`}</td>
+      <td>${s.totaal ? `<span class="ster">★</span> ${s.totaal}` : `<span class="leeg">-</span>`}</td>
+      ${cellen}<td class="klein">${v ? nu : "-"}</td><td>${moeite}</td><td>${this.wanneer(v && v.bijgewerkt)}</td><td class="acties"></td>`;
+    tr.querySelector(".naamknop").addEventListener("click", () => this.detail(l));
+    const acties = tr.lastElementChild;
+    const nieuw = document.createElement("button");
+    nieuw.className = "knop licht mini"; nieuw.textContent = "Nieuw wachtwoord";
+    nieuw.addEventListener("click", () => this.nieuwWachtwoord(l));
+    const weg = document.createElement("button");
+    weg.className = "knop rood mini"; weg.textContent = "Verwijderen";
+    weg.addEventListener("click", () => this.verwijderLeerling(l));
+    acties.append(nieuw, weg);
+    return tr;
+  },
+
+  detail(l) {
+    const v = this.voortgang[l.id];
+    const s = samenvatting(v && v.data);
+    let raster = "";
+    for (const w of MC_WERELDEN) {
+      raster += `<div class="wnaam">${w.nr}. ${veilig(w.naam)}</div>`;
+      for (const lv of MC_LEVELS.filter((x) => x.wereld === w.nr)) {
+        const p = s.prog[lv.id], pog = Number(s.pog[lv.id] || 0);
+        const titel = `${lv.nr}. ${lv.naam}` + (p ? ` - ${p.best} zetten (kortst mogelijk: ${lv.kortste})` : "") + (pog ? ` - ${pog}x opnieuw begonnen` : "");
+        raster += `<div class="cel ${p ? "gehaald" : ""} ${!p && pog >= 3 ? "lastig" : ""}" title="${veilig(titel)}"><div class="nr">${lv.nr}</div>${p ? sterren(Number(p.stars || 0)) : (pog ? `<span class="moeite">${pog}x</span>` : "<span class=leeg>-</span>")}</div>`;
+      }
+    }
+    $("venster-inhoud").innerHTML = `
+      <div class="klaskop"><h2>${veilig(l.naam)}</h2><button class="knop licht" id="venster-dicht">Sluiten</button></div>
+      <p class="stil">${s.gehaald} van ${MC_LEVELS.length} levels gehaald, <span class="ster">★</span> ${s.totaal} van ${MC_LEVELS.length * 3} sterren. Laatst gespeeld: ${this.wanneer(v && v.bijgewerkt)}.
+      Rood omrand = 3 keer of vaker opnieuw begonnen en nog niet gehaald. Ga met de muis over een level voor het aantal zetten.</p>
+      <div class="raster">${raster}</div>`;
+    $("venster-dicht").addEventListener("click", () => this.sluitVenster());
+    $("venster").classList.remove("verborgen");
+  },
+  sluitVenster() { $("venster").classList.add("verborgen"); },
+
+  wanneer(t) {
+    if (!t) return `<span class="leeg">-</span>`;
+    const d = new Date(t), nu = new Date(), gisteren = new Date(Date.now() - 86400000);
+    const tijd = d.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
+    if (d.toDateString() === nu.toDateString()) return "vandaag " + tijd;
+    if (d.toDateString() === gisteren.toDateString()) return "gisteren " + tijd;
+    return d.toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
+  },
+
+  /* --- leerlingen --- */
+  wachtwoord() {
+    const kies = (a) => a[Math.floor(Math.random() * a.length)];
+    return `${kies(WW_DIEREN)}-${kies(WW_DINGEN)}-${10 + Math.floor(Math.random() * 90)}`;
+  },
+  async voegToe() {
+    const veld = $("nieuwe-leerlingen");
+    this.melding("klas-fout", "");
+    const bestaand = new Set(this.leerlingen.map((l) => l.naam.toLowerCase()));
+    const namen = [];
+    for (const regel of veld.value.split("\n")) {
+      const naam = regel.trim();
+      if (!naam) continue;
+      if (bestaand.has(naam.toLowerCase())) { this.melding("klas-fout", `"${naam}" staat al in deze klas. Zet er een letter achter, bijvoorbeeld ${naam} B.`); return; }
+      bestaand.add(naam.toLowerCase()); namen.push(naam);
+    }
+    if (!namen.length) { this.melding("klas-fout", "Typ eerst een of meer namen (één per regel)."); return; }
+    try {
+      await DB.api("POST", "leerlingen", namen.map((naam) => ({ klas_id: this.klas.id, naam, wachtwoord: this.wachtwoord() })));
+      veld.value = "";
+      await this.openKlas(this.klas.id);
+    } catch (f) { this.melding("klas-fout", "Toevoegen lukte niet: " + f.message); }
+  },
+  async nieuwWachtwoord(l) {
+    const ww = this.wachtwoord();
+    if (!confirm(`Nieuw wachtwoord voor ${l.naam}: ${ww}\n\nHet oude wachtwoord werkt daarna niet meer, ook niet in Vonk de Robot en Factory Tycoon. Doorgaan?`)) return;
+    try { await DB.api("PATCH", `leerlingen?id=eq.${l.id}`, { wachtwoord: ww }); await this.openKlas(this.klas.id); }
+    catch (f) { alert("Dat lukte niet: " + f.message); }
+  },
+  async verwijderLeerling(l) {
+    if (!confirm(`${l.naam} verwijderen?\n\nAlle voortgang van deze leerling gaat verloren, ook in Vonk de Robot en Factory Tycoon.`)) return;
+    try { await DB.api("DELETE", `leerlingen?id=eq.${l.id}`); await this.openKlas(this.klas.id); }
+    catch (f) { alert("Dat lukte niet: " + f.message); }
+  },
+
+  /* --- inlogkaartjes --- */
+  print() {
+    if (!this.leerlingen.length) { alert("Er zijn nog geen leerlingen om te printen."); return; }
+    const spel = new URL("./", location.href).href.replace(/\?.*$/, "");   // waar leerlingen het spel openen
+    $("print").innerHTML = this.leerlingen.map((l) => `
+      <div class="kaartje">
+        <h4>Mouse &amp; Cheese: inloggen</h4>
+        <p>Ga naar: <b>${veilig(spel)}</b> en klik op <b>Inloggen</b></p>
+        <p>Klas: <b>${veilig(this.klas.naam)}</b></p>
+        <p>Naam: <b>${veilig(l.naam)}</b></p>
+        <p>Wachtwoord: <span class="ww">${veilig(l.wachtwoord)}</span></p>
+      </div>`).join("");
+    window.print();
+  }
+};
+
+window.addEventListener("DOMContentLoaded", () => App.start());
+</script>
+</body>
+</html>
